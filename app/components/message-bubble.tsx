@@ -1,10 +1,13 @@
-import { Avatar } from "@/components/ui/avatar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 export interface Message {
   role: "user" | "assistant";
   content: string;
+  card?: {
+    type: string;
+    data: any;
+  };
 }
 
 interface MessageBubbleProps {
@@ -15,22 +18,30 @@ interface MessageBubbleProps {
 export function MessageBubble({ message, isStreaming }: MessageBubbleProps) {
   const isUser = message.role === "user";
 
+  if (!message.content) return null;
+
   return (
-    <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
-      <Avatar className={isUser ? "bg-blue-600 text-white" : "bg-emerald-600 text-white"}>
-        <span className="text-xs font-medium">{isUser ? "U" : "AI"}</span>
-      </Avatar>
+    <div className={`flex gap-2.5 ${isUser ? "flex-row-reverse" : ""}`}>
+      {/* Avatar */}
       <div
-        className={`max-w-[80%] rounded-xl px-4 py-2.5 text-sm leading-relaxed ${
+        className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-medium ${
+          isUser ? "bg-blue-500 text-white" : "bg-orange-100 text-orange-600"
+        }`}
+      >
+        {isUser ? "U" : "🧋"}
+      </div>
+      {/* Bubble */}
+      <div
+        className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
           isUser
-            ? "bg-blue-600 text-white"
-            : "bg-white border border-gray-200 text-gray-800"
+            ? "bg-blue-500 text-white rounded-br-md"
+            : "bg-white border border-gray-100 text-gray-700 rounded-bl-md shadow-sm"
         } ${isStreaming ? "animate-pulse" : ""}`}
       >
         {isUser ? (
           <div className="whitespace-pre-wrap break-words">{message.content}</div>
         ) : (
-          <div className="prose prose-sm max-w-none break-words prose-table:text-xs prose-td:p-1.5 prose-th:p-1.5">
+          <div className="prose prose-sm max-w-none break-words prose-p:my-1 prose-table:text-xs">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {message.content}
             </ReactMarkdown>

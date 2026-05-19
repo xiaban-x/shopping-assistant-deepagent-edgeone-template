@@ -1,6 +1,9 @@
 /**
- * Shared utilities for shopping-assistant agent endpoints.
- * Uses ChatOpenAI directly (avoids initChatModel OPENAI_API_KEY env check).
+ * Shared utilities for milk-tea ordering agent endpoints.
+ * - Model creation (ChatOpenAI via AI Gateway)
+ * - SSE streaming helpers
+ * - Order types
+ * - Order persistence via context.store.langgraphStore
  */
 import { ChatOpenAI } from "@langchain/openai";
 
@@ -89,35 +92,83 @@ export function createSSEResponse(
   });
 }
 
-// ─── Product Data ───
+// ─── Order Types ───
 
-export interface Product {
-  id: string;
-  name: string;
-  price: number;
-  rating: number;
-  category: string;
-  specs: Record<string, string>;
-  inStock: boolean;
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  shopId: string;
+  shopName: string;
+  customization: {
+    sweetness: string;
+    ice: string;
+    size: string;
+    toppings: string[];
+  };
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
 }
 
-export const PRODUCTS: Product[] = [
-  // Headphones
-  { id: "hp-1", name: "Sony WH-1000XM5", price: 349.99, rating: 4.8, category: "headphones", specs: { type: "Over-ear", anc: "Yes", battery: "30h", driver: "30mm", connectivity: "Bluetooth 5.2" }, inStock: true },
-  { id: "hp-2", name: "Apple AirPods Max", price: 549.00, rating: 4.6, category: "headphones", specs: { type: "Over-ear", anc: "Yes", battery: "20h", driver: "40mm", connectivity: "Bluetooth 5.0" }, inStock: true },
-  { id: "hp-3", name: "Bose QuietComfort Ultra", price: 429.00, rating: 4.7, category: "headphones", specs: { type: "Over-ear", anc: "Yes", battery: "24h", driver: "35mm", connectivity: "Bluetooth 5.3" }, inStock: true },
-  { id: "hp-4", name: "Sennheiser Momentum 4", price: 299.95, rating: 4.5, category: "headphones", specs: { type: "Over-ear", anc: "Yes", battery: "60h", driver: "42mm", connectivity: "Bluetooth 5.2" }, inStock: false },
-  { id: "hp-5", name: "JBL Tour One M2", price: 249.95, rating: 4.3, category: "headphones", specs: { type: "Over-ear", anc: "Yes", battery: "50h", driver: "40mm", connectivity: "Bluetooth 5.3" }, inStock: true },
-  // Phones
-  { id: "ph-1", name: "iPhone 16 Pro Max", price: 1199.00, rating: 4.9, category: "phones", specs: { display: "6.9\" OLED", chip: "A18 Pro", camera: "48MP", storage: "256GB", battery: "4685mAh" }, inStock: true },
-  { id: "ph-2", name: "Samsung Galaxy S25 Ultra", price: 1299.99, rating: 4.8, category: "phones", specs: { display: "6.8\" AMOLED", chip: "Snapdragon 8 Gen 4", camera: "200MP", storage: "256GB", battery: "5000mAh" }, inStock: true },
-  { id: "ph-3", name: "Google Pixel 9 Pro", price: 999.00, rating: 4.7, category: "phones", specs: { display: "6.3\" OLED", chip: "Tensor G4", camera: "50MP", storage: "128GB", battery: "4700mAh" }, inStock: true },
-  { id: "ph-4", name: "OnePlus 13", price: 799.00, rating: 4.5, category: "phones", specs: { display: "6.82\" AMOLED", chip: "Snapdragon 8 Gen 4", camera: "50MP", storage: "256GB", battery: "6000mAh" }, inStock: true },
-  { id: "ph-5", name: "Xiaomi 15 Pro", price: 699.00, rating: 4.4, category: "phones", specs: { display: "6.73\" AMOLED", chip: "Snapdragon 8 Gen 4", camera: "50MP", storage: "256GB", battery: "5400mAh" }, inStock: false },
-  // Laptops
-  { id: "lp-1", name: "MacBook Pro 14\" M4 Pro", price: 1999.00, rating: 4.9, category: "laptops", specs: { display: "14.2\" Liquid Retina XDR", cpu: "M4 Pro", ram: "24GB", storage: "512GB SSD", battery: "17h" }, inStock: true },
-  { id: "lp-2", name: "Dell XPS 15", price: 1499.99, rating: 4.6, category: "laptops", specs: { display: "15.6\" OLED 3.5K", cpu: "Intel Core Ultra 9", ram: "32GB", storage: "1TB SSD", battery: "13h" }, inStock: true },
-  { id: "lp-3", name: "ThinkPad X1 Carbon Gen 12", price: 1349.00, rating: 4.7, category: "laptops", specs: { display: "14\" 2.8K OLED", cpu: "Intel Core Ultra 7", ram: "16GB", storage: "512GB SSD", battery: "15h" }, inStock: true },
-  { id: "lp-4", name: "ASUS ROG Zephyrus G16", price: 1799.99, rating: 4.5, category: "laptops", specs: { display: "16\" QHD+ 240Hz", cpu: "Intel Core Ultra 9", ram: "32GB", storage: "1TB SSD", gpu: "RTX 4070" }, inStock: true },
-  { id: "lp-5", name: "Framework Laptop 16", price: 1399.00, rating: 4.4, category: "laptops", specs: { display: "16\" 2560x1600", cpu: "AMD Ryzen 9 7940HS", ram: "32GB", storage: "1TB SSD", battery: "12h" }, inStock: false },
-];
+export interface Order {
+  orderId: string;
+  items: OrderItem[];
+  address: {
+    id: string;
+    label: string;
+    address: string;
+    phone: string;
+  };
+  subtotal: number;
+  deliveryFee: number;
+  totalAmount: number;
+  status:
+    | "created"
+    | "pending_payment"
+    | "paid"
+    | "preparing"
+    | "delivering"
+    | "completed";
+  paymentMethod?: string;
+  createdAt: string;
+  updatedAt: string;
+  estimatedDelivery?: string;
+}
+
+// ─── Order Persistence via langgraphStore ───
+// context.store.langgraphStore 提供 namespace-based KV 存储
+
+const ORDER_NAMESPACE = ["milktea", "orders"];
+
+export async function saveOrder(context: any, order: Order): Promise<void> {
+  try {
+    await context.store.langgraphStore.put(ORDER_NAMESPACE, order.orderId, {
+      ...order,
+    });
+  } catch (e) {
+    createLogger("store").error("Failed to save order:", e);
+  }
+}
+
+export async function getOrder(context: any, orderId: string): Promise<Order | null> {
+  try {
+    const item = await context.store.langgraphStore.get(ORDER_NAMESPACE, orderId);
+    if (item) return item.value as Order;
+  } catch {}
+  return null;
+}
+
+export async function listOrders(context: any): Promise<Order[]> {
+  try {
+    const results = await context.store.langgraphStore.search(ORDER_NAMESPACE, {
+      limit: 50,
+    });
+    return results
+      .map((item: any) => item.value as Order)
+      .sort(
+        (a: Order, b: Order) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+  } catch {}
+  return [];
+}

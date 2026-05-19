@@ -8,6 +8,12 @@
     }
   },
   "agents": {
-    "externalNodeModules": ["@langchain/openai", "@langchain/core", "langchain", "deepagents"]
+    "externalNodeModules": [
+      "@langchain/openai",
+      "@langchain/core",
+      "@langchain/langgraph",
+      "langchain",
+      "zod"
+    ]
   }
 }

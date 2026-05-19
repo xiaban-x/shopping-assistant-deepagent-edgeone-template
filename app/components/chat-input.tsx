@@ -29,14 +29,14 @@ export function ChatInput({ onSend, onStop, isLoading }: ChatInputProps) {
   };
 
   return (
-    <div className="border-t border-gray-200 bg-white p-4">
+    <div className="border-t border-gray-100 bg-white px-4 py-3">
       {!isLoading && (
-        <div className="flex gap-2 mb-3 flex-wrap">
+        <div className="flex gap-2 mb-2.5 flex-wrap">
           {suggestions.map((s) => (
             <button
               key={s}
               onClick={() => onSend(s)}
-              className="text-xs px-3 py-1.5 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+              className="text-xs px-3 py-1.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100 hover:bg-orange-100 transition-colors"
             >
               {s}
             </button>
@@ -44,7 +44,7 @@ export function ChatInput({ onSend, onStop, isLoading }: ChatInputProps) {
         </div>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 items-center">
         <input
           type="text"
           value={input}
@@ -52,22 +52,24 @@ export function ChatInput({ onSend, onStop, isLoading }: ChatInputProps) {
           onKeyDown={handleKeyDown}
           placeholder={t.placeholder}
           disabled={isLoading}
-          className="flex-1 h-10 rounded-lg border border-gray-300 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
+          className="flex-1 h-10 rounded-full border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 focus:border-transparent disabled:opacity-50 bg-gray-50"
         />
         {isLoading ? (
           <button
             onClick={onStop}
-            className="h-10 px-4 rounded-lg bg-red-500 text-white text-sm font-medium hover:bg-red-600 transition-colors"
+            className="h-10 w-10 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
           >
-            {t.stop}
+            ■
           </button>
         ) : (
           <button
             onClick={handleSubmit}
             disabled={!input.trim()}
-            className="h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 w-10 rounded-full bg-orange-500 text-white flex items-center justify-center hover:bg-orange-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {t.send}
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19V5m0 0l-7 7m7-7l7 7" />
+            </svg>
           </button>
         )}
       </div>
