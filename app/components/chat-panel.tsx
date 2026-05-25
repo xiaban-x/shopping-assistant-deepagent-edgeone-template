@@ -158,6 +158,16 @@ export function ChatPanel({ onStepChange }: ChatPanelProps) {
 
   const handleStop = () => {
     abortControllerRef.current?.abort();
+    setIsLoading(false);
+    // Notify backend to cancel the active run
+    fetch("/stop", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "pages-agent-conversation-id": conversationId,
+      },
+      body: JSON.stringify({ conversation_id: conversationId }),
+    }).catch(() => {});
   };
 
   // Render a card component based on type
